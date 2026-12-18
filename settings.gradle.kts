@@ -27,5 +27,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "pico-kids-virtual-study"
+rootProject.name = "KidsVirtualStudy"
 include(":app")

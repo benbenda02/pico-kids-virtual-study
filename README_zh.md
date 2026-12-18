@@ -38,3 +38,12 @@ AI 功能为可选：API Key 仅由使用者在设备上现场输入、只放内
 - 海报：`docs/assets/poster.png`
 - 界面截图（材料图）：`docs/assets/screenshot-1.png`、`docs/assets/screenshot-2.png`
 - 提交材料草稿：`docs/submission.md`（待作者确认后再提交，未自动提交）
+
+
+## 最终完美版（V1.0.1 备用分支 perfect/final-v1）
+
+![Poster](docs/assets/poster.jpg)
+
+- 完成进度条与百分比、2560x1440 海报/截图、1024x1024 图标（docs/assets/）。
+- 预打包 bundle（约 11 MB），无编辑器依赖，克隆即可构建；CI 构建前校验 bundle 且确认无 editor-asset。
+- 方案与重交记录见 [docs/PERFECT_PLAN.md](docs/PERFECT_PLAN.md)。

@@ -2,7 +2,7 @@ name: Android Build
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, perfect/final-v1 ]
   workflow_dispatch:
 
 jobs:
@@ -73,29 +73,12 @@ jobs:
         run: |
           Write-Host "ANDROID_HOME=$env:ANDROID_HOME"
           & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" "platforms;android-35" "build-tools;34.0.0"
-      - name: Diagnose spatialbundle pack (capture its own output)
+      - name: Verify prebuilt bundle (no editor dependency)
         shell: pwsh
         run: |
-          $bundle = "C:\Users\runneradmin\.pico\6.2\editor\spatialbundle\spatialbundle.exe"
-          $ws = $env:GITHUB_WORKSPACE
-          $proj = "$ws\editor-asset\src\main\res3d\Sample_physics"
-          $scene = "$proj\Sources\Scenes"
-          $outDir = "$ws\editor-asset\build\spatial\bundle"
-          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-          Write-Host "=== probe A with debug log (by the book) ==="
-          & $bundle pack --project-dir $proj --scene-dir $scene --output-bundle "$outDir\probeA.bundle" --formats usdc --override-output --force-build --recursive --compress-textures --log-level debug --log-file "$outDir\packA.log"
-          Write-Host "probeA exit code: $LASTEXITCODE"
-          Write-Host "=== packA.log ==="
-          Get-Content "$outDir\packA.log" -ErrorAction SilentlyContinue
-          Write-Host "=== probe B with debug log (plugin exact args) ==="
-          & $bundle pack -p $proj -s $scene -o "$outDir\probeB.bundle" --formats usda --override-output --force-build --recursive --log-level debug --log-file "$outDir\packB.log"
-          Write-Host "probeB exit code: $LASTEXITCODE"
-          Write-Host "=== packB.log ==="
-          Get-Content "$outDir\packB.log" -ErrorAction SilentlyContinue
-          Write-Host "=== outputs ==="
-          Get-ChildItem $outDir -ErrorAction SilentlyContinue | Select-Object Name, Length
-          Write-Host "diagnostic done, forcing step success so Gradle build still runs"
-          exit 0
+          if (-not (Test-Path 'app/src/main/assets/editor-asset.bundle')) { throw 'missing prebuilt bundle' }
+          if (Test-Path 'editor-asset') { throw 'editor-asset must not be present' }
+          Get-Item 'app/src/main/assets/editor-asset.bundle' | Select-Object Name,Length
       - name: Build debug APK
         shell: pwsh
         run: .\gradlew.bat assembleDebug --stacktrace

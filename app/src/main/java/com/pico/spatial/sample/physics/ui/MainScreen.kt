@@ -153,6 +153,10 @@ fun MainScreen(viewModel: InspectionViewModel = viewModel()) {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     RiskMetrics(viewModel.totalCount, viewModel.highCount, viewModel.mediumCount)
+                    Spacer(Modifier.height(12.dp))
+                    Text(text = "完成进度 ${viewModel.totalCount * 100 / 12}%（${viewModel.totalCount}/12）", fontSize = 18.sp, color = SECONDARY_TEXT)
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFF1E2A3A))) { Box(Modifier.fillMaxWidth(viewModel.totalCount / 12f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFFFFC456))) }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "总体结论：${InspectionCatalog.overallConclusion(viewModel.highCount, viewModel.totalCount)}",

@@ -63,6 +63,12 @@ jobs:
         shell: pwsh
         run: |
           & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" "platforms;android-35" "build-tools;34.0.0"
+      - name: Verify prebuilt bundle (no editor dependency)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'app/src/main/assets/editor-asset.bundle')) { throw 'missing prebuilt bundle' }
+          if (Test-Path 'editor-asset') { throw 'editor-asset must not be present' }
+          Get-Item 'app/src/main/assets/editor-asset.bundle' | Select-Object Name,Length
       - name: Build debug APK
         shell: pwsh
         run: .\gradlew.bat assembleDebug --stacktrace

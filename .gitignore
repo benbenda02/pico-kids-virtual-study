@@ -27,3 +27,4 @@ google-services.json
 
 # Spotless
 .spotless/
+app/build/
