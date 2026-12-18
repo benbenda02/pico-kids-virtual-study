@@ -173,7 +173,7 @@ object AiRecognition {
     }
 
     /**
-     * 解析模型返回的 {"found": [{"id": n, "confidence": x, "note": "..."}]}。
+     * 解析模型返回的 {\"found\": [{\"id\": n, \"confidence\": x, "note": "..."}]}。
      * 演示版 v2 的做法：先去掉可能的代码块围栏，再取首尾大括号之间的 JSON。
      * 各字段按字段名独立解析，不依赖 id、confidence、note 的出现顺序；
      * found 数组非空却一项都解析不出时按解析失败处理（调用方回落亲子模式）。
