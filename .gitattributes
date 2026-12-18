@@ -1,0 +1,43 @@
+# Normalize all shell files to LF in the repository
+*.sh text eol=lf
+# Track image files with LFS
+*.jpg binary -text
+*.jpeg binary -text
+*.png binary -text
+*.gif binary -text
+# Track 3D-model related files with LFS
+*.glb binary -text
+*.gltf binary -text
+*.usdz binary -text
+*.usda binary -text
+*.usdc binary -text
+*.obj binary -text
+*.fbx binary -text
+*.mtl binary -text
+*.stl binary -text
+*.3ds binary -text
+*.bin binary -text
+*.bundle binary -text
+*.filamesh binary -text
+*.spatialmesh binary -text
+*.ktx binary -text
+*.exr binary -text
+*.hdr binary -text
+*.astc binary -text
+# Track video files with LFS
+*.mp4 binary -text
+*.mov binary -text
+*.avi binary -text
+# Track audio files with LFS
+*.mp3 binary -text
+*.wav binary -text
+*.flac binary -text
+# Track large binary files with LFS
+*.zip binary -text
+*.tar binary -text
+*.gz binary -text
+# Track documents with LFS
+*.pdf binary -text
+*.docx binary -text
+*.xlsx binary -text
+.github/screenshot.jpeg -filter -diff -merge

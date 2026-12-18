@@ -1,0 +1,108 @@
+name: Android Build
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install PICO CLI and Spatial Editor
+        shell: pwsh
+        run: |
+          Remove-Item Env:PICO_HOME -ErrorAction SilentlyContinue
+          Write-Host "PICO_HOME unset for this step so pico-cli discovers under ~/.pico"
+          npm install -g @picoxr/pico-cli
+          pico-cli --version
+          pico-cli editor install --editor-version 6.2 -y
+          Write-Host "editor install exit code: $LASTEXITCODE (continuing regardless)"
+          pico-cli editor doctor --format json
+          Write-Host "editor doctor exit code: $LASTEXITCODE (continuing regardless)"
+          Write-Host "=== Editor dir listing ==="
+          Get-ChildItem "C:\Users\runneradmin\.pico\6.2\editor" -ErrorAction SilentlyContinue | Select-Object -First 10 Name, Length
+          Write-Host "Forcing step success: editor files are on disk, pico-cli self-check is known-broken (installs to ~/.pico but discovers under PICO_HOME)"
+          exit 0
+      - name: Locate Spatial Editor and set PICO_HOME
+        shell: pwsh
+        run: |
+          $editorDir = "C:\Users\runneradmin\.pico\6.2\editor"
+          if (-not (Test-Path $editorDir)) {
+            Write-Host "Hardcoded editor dir not found, trying discovery"
+            $whichOut = pico-cli tool which editor 2>&1 | Out-String
+            Write-Host $whichOut
+            foreach ($line in ($whichOut -split "`n")) {
+              $t = $line.Trim()
+              if ($t -match '^[A-Za-z]:\\') { $editorDir = $t; break }
+            }
+            if ($editorDir -and (Test-Path $editorDir -PathType Leaf)) { $editorDir = Split-Path $editorDir -Parent }
+          }
+          if ($editorDir -and (Test-Path $editorDir)) {
+            Write-Host "Editor dir: $editorDir"
+            "PICO_HOME=$editorDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            $toolsDir = $editorDir
+            $parentDir = Split-Path $editorDir -Parent
+            $parentName = Split-Path $parentDir -Leaf
+            if ($parentName -match '^\d+\.\d+') {
+              $grandparent = Split-Path $parentDir -Parent
+              if ($grandparent) { $toolsDir = $grandparent }
+            }
+            $toolsDirSlash = $toolsDir -replace '\\', '/'
+            $editorDirSlash = $editorDir -replace '\\', '/'
+            "spatial.tools.dir=$toolsDirSlash" | Out-File -FilePath local.properties -Append -Encoding utf8
+            "spatial.editor.dir=$editorDirSlash" | Out-File -FilePath local.properties -Append -Encoding utf8
+            Write-Host "Wrote PICO_HOME and local.properties (tools.dir=$toolsDirSlash, editor.dir=$editorDirSlash)"
+            Get-Content local.properties
+          } else {
+            Write-Host "ERROR: Could not locate editor dir"
+            exit 1
+          }
+      - name: Install SDK components
+        shell: pwsh
+        run: |
+          Write-Host "ANDROID_HOME=$env:ANDROID_HOME"
+          & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" "platforms;android-35" "build-tools;34.0.0"
+      - name: Diagnose spatialbundle pack (capture its own output)
+        shell: pwsh
+        run: |
+          $bundle = "C:\Users\runneradmin\.pico\6.2\editor\spatialbundle\spatialbundle.exe"
+          $ws = $env:GITHUB_WORKSPACE
+          $proj = "$ws\editor-asset\src\main\res3d\Sample_physics"
+          $scene = "$proj\Sources\Scenes"
+          $outDir = "$ws\editor-asset\build\spatial\bundle"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          Write-Host "=== probe A with debug log (by the book) ==="
+          & $bundle pack --project-dir $proj --scene-dir $scene --output-bundle "$outDir\probeA.bundle" --formats usdc --override-output --force-build --recursive --compress-textures --log-level debug --log-file "$outDir\packA.log"
+          Write-Host "probeA exit code: $LASTEXITCODE"
+          Write-Host "=== packA.log ==="
+          Get-Content "$outDir\packA.log" -ErrorAction SilentlyContinue
+          Write-Host "=== probe B with debug log (plugin exact args) ==="
+          & $bundle pack -p $proj -s $scene -o "$outDir\probeB.bundle" --formats usda --override-output --force-build --recursive --log-level debug --log-file "$outDir\packB.log"
+          Write-Host "probeB exit code: $LASTEXITCODE"
+          Write-Host "=== packB.log ==="
+          Get-Content "$outDir\packB.log" -ErrorAction SilentlyContinue
+          Write-Host "=== outputs ==="
+          Get-ChildItem $outDir -ErrorAction SilentlyContinue | Select-Object Name, Length
+          Write-Host "diagnostic done, forcing step success so Gradle build still runs"
+          exit 0
+      - name: Build debug APK
+        shell: pwsh
+        run: .\gradlew.bat assembleDebug --stacktrace
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 400
+        

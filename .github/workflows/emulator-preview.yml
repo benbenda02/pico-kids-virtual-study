@@ -1,0 +1,130 @@
+name: Emulator Preview
+
+on:
+  workflow_dispatch:
+
+jobs:
+  preview:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install PICO CLI and Spatial Editor
+        shell: pwsh
+        run: |
+          Remove-Item Env:PICO_HOME -ErrorAction SilentlyContinue
+          npm install -g @picoxr/pico-cli
+          pico-cli --version
+          pico-cli editor install --editor-version 6.2 -y
+          Write-Host "editor install exit code: $LASTEXITCODE (continuing regardless)"
+          exit 0
+      - name: Locate Spatial Editor and set PICO_HOME
+        shell: pwsh
+        run: |
+          $editorDir = "C:\Users\runneradmin\.pico\6.2\editor"
+          if (-not (Test-Path $editorDir)) {
+            $whichOut = pico-cli tool which editor 2>&1 | Out-String
+            Write-Host $whichOut
+            foreach ($line in ($whichOut -split "`n")) {
+              $t = $line.Trim()
+              if ($t -match '^[A-Za-z]:\\') { $editorDir = $t; break }
+            }
+            if ($editorDir -and (Test-Path $editorDir -PathType Leaf)) { $editorDir = Split-Path $editorDir -Parent }
+          }
+          if ($editorDir -and (Test-Path $editorDir)) {
+            Write-Host "Editor dir: $editorDir"
+            "PICO_HOME=$editorDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            $toolsDir = $editorDir
+            $parentDir = Split-Path $editorDir -Parent
+            $parentName = Split-Path $parentDir -Leaf
+            if ($parentName -match '^\d+\.\d+') {
+              $grandparent = Split-Path $parentDir -Parent
+              if ($grandparent) { $toolsDir = $grandparent }
+            }
+            $toolsDirSlash = $toolsDir -replace '\\', '/'
+            $editorDirSlash = $editorDir -replace '\\', '/'
+            "spatial.tools.dir=$toolsDirSlash" | Out-File -FilePath local.properties -Append -Encoding utf8
+            "spatial.editor.dir=$editorDirSlash" | Out-File -FilePath local.properties -Append -Encoding utf8
+            Write-Host "Wrote PICO_HOME and local.properties"
+          } else {
+            Write-Host "ERROR: Could not locate editor dir"
+            exit 1
+          }
+      - name: Install SDK components
+        shell: pwsh
+        run: |
+          & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" "platforms;android-35" "build-tools;34.0.0"
+      - name: Build debug APK
+        shell: pwsh
+        run: .\gradlew.bat assembleDebug --stacktrace
+      - name: Setup PICO CLI region
+        shell: pwsh
+        run: |
+          pico-cli setup --region cn --yes
+          Write-Host "setup exit code: $LASTEXITCODE (continuing regardless)"
+          exit 0
+      - name: Install PICO Emulator
+        shell: pwsh
+        run: |
+          pico-cli emulator install
+          Write-Host "emulator install exit code: $LASTEXITCODE"
+          pico-cli emulator doctor
+      - name: Create emulator AVD
+        shell: pwsh
+        run: |
+          pico-cli emulator create
+          Write-Host "emulator create exit code: $LASTEXITCODE"
+          pico-cli emulator list
+      - name: Start emulator
+        shell: pwsh
+        run: |
+          pico-cli emulator start
+          Write-Host "emulator start exit code: $LASTEXITCODE"
+          pico-cli emulator status
+      - name: Install APK on emulator
+        shell: pwsh
+        run: |
+          $apk = "app\build\outputs\apk\debug\app-debug.apk"
+          Write-Host "APK exists: $(Test-Path $apk)"
+          pico-cli app install $apk
+          Write-Host "app install exit code: $LASTEXITCODE"
+      - name: Launch app and record screen
+        shell: pwsh
+        run: |
+          pico-cli app launch
+          Write-Host "app launch exit code: $LASTEXITCODE (continuing regardless)"
+          Start-Sleep -Seconds 15
+          $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
+          Write-Host "Starting screenrecord..."
+          Start-Process -FilePath $adb -ArgumentList "shell screenrecord /sdcard/preview.mp4" -NoNewWindow
+          Start-Sleep -Seconds 30
+          & $adb shell "pkill -l screenrecord" 2>$null
+          Start-Sleep -Seconds 5
+          & $adb pull /sdcard/preview.mp4 preview.mp4
+          Write-Host "preview.mp4 exists: $(Test-Path preview.mp4)"
+          if (Test-Path preview.mp4) { Get-Item preview.mp4 | Select-Object Name, Length }
+          exit 0
+      - name: Upload preview recording
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-preview
+          path: preview.mp4
+          if-no-files-found: warn
+      - name: Upload emulator logs
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-logs
+          path: |
+            **/*.log
+          if-no-files-found: ignore
